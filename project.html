@@ -4,21 +4,21 @@
 <meta charset="UTF-8" />
 <style>@view-transition { navigation: auto; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Project — Joel Flowstack</title>
-<meta name="description" content="Case studies from Joel Flowstack — live client work in 3D web, AI agents, automation, Telegram ads, and AI video." />
+<title>Portfolio Project — Joel FlowStack</title>
+<meta name="description" content="Project details from the Joel FlowStack portfolio: Telegram Ads campaign management, AI video creation and AI chatbot guides." />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Joel Flowstack" />
-<meta property="og:title" content="Project — Joel Flowstack" />
-<meta property="og:description" content="Case studies from Joel Flowstack — live client work in 3D web, AI agents, automation, Telegram ads, and AI video." />
+<meta property="og:site_name" content="Joel FlowStack" />
+<meta property="og:title" content="Portfolio Project — Joel FlowStack" />
+<meta property="og:description" content="Project details from the Joel FlowStack portfolio: Telegram Ads campaign management, AI video creation and AI chatbot guides." />
 <meta property="og:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta property="og:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Project — Joel Flowstack" />
-<meta name="twitter:description" content="Case studies from Joel Flowstack — live client work in 3D web, AI agents, automation, Telegram ads, and AI video." />
+<meta name="twitter:title" content="Portfolio Project — Joel FlowStack" />
+<meta name="twitter:description" content="Project details from the Joel FlowStack portfolio: Telegram Ads campaign management, AI video creation and AI chatbot guides." />
 <meta name="twitter:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
-<meta name="twitter:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta name="twitter:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <link rel="apple-touch-icon" href="assets/logo.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,8 +33,10 @@
 
 <div id="site-nav"></div>
 
+<main id="main">
+
 <header class="page-hero">
-  <canvas id="cube-canvas"></canvas>
+  <canvas id="cube-canvas" aria-hidden="true"></canvas>
   <div class="container hero-copy">
     <span class="eyebrow">Case study</span>
     <h1 id="proj-title">Loading&hellip;</h1>
@@ -42,14 +44,25 @@
   </div>
 </header>
 
-<section class="container tight">
+<section class="container tight" aria-labelledby="proj-title">
   <div id="proj-body" data-reveal>
     <p style="color:var(--grey-dim);">Loading project details&hellip;</p>
+    <noscript>
+      <p>Project details load with JavaScript. You can open each project directly:</p>
+      <ul>
+        <li><a href="project?slug=telegram-ads-campaign-management">Telegram Ads Campaign Management</a></li>
+        <li><a href="project?slug=ai-video-creation">AI Video Creation</a></li>
+        <li><a href="project?slug=5-ways-to-add-an-ai-chatbot-to-your-website">5 Ways to Add an AI Chatbot to Your Website</a></li>
+        <li><a href="project?slug=building-a-self-learning-ai-the-concept-graph-memory-architecture">Building a Self-Learning AI: The Concept-Graph Memory Architecture</a></li>
+      </ul>
+    </noscript>
   </div>
   <div style="margin-top:40px;">
     <a class="btn" href="portfolio">&larr; Back to portfolio</a>
   </div>
 </section>
+
+</main>
 
 <div id="site-footer"></div>
 
@@ -62,59 +75,414 @@
   // via the ?slug= query param, the same slugify() logic portfolio.html
   // uses to build each card's link, so nothing here has to change when
   // Flow's update_portfolio tool commits a new entry.
+  //
+  // Once a valid project is found this script also rewrites the page's
+  // <title>, description, canonical, Open Graph / Twitter tags and JSON-LD
+  // so they describe that exact project. Everything from projects.json is
+  // treated as untrusted text: content is written with textContent / DOM
+  // APIs (never innerHTML) and every media URL is validated first.
   function slugify(s) {
-    return (s || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return String(s == null ? "" : s).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   }
-  (async function loadProject() {
-    const slug = new URLSearchParams(window.location.search).get("slug") || "";
-    const titleEl = document.getElementById("proj-title");
-    const tagsEl = document.getElementById("proj-tags");
-    const bodyEl = document.getElementById("proj-body");
+  (function () {
+    "use strict";
 
-    try {
-      const res = await fetch("content/projects.json", { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      const projects = data.projects || [];
-      const project = projects.find(p => slugify(p.title) === slug);
+    var SITE = "https://joelflowstack-portfolio.vercel.app";
+    var BRAND = "Joel FlowStack";
+    var FALLBACK_IMAGE = SITE + "/assets/og-image.jpg";
+    var FALLBACK_IMAGE_ALT = "Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation";
+    var IMG_RE = /\.(jpe?g|png|webp|gif|avif|svg)$/i;
+    var VIDEO_TYPES = { mp4: "video/mp4", webm: "video/webm" };
+    var VIDEO_RE = /\.(mp4|webm)$/i;
+    var TIKTOK_PATH_RE = /^\/@[A-Za-z0-9._-]+\/video\/(\d{5,30})\/?$/;
 
-      if (!project) {
-        titleEl.textContent = "Project not found";
-        tagsEl.textContent = "";
-        bodyEl.innerHTML = '<p style="color:var(--grey-dim);">That project isn\'t in the list — it may have moved. <a href="portfolio">See everything currently listed</a>.</p>';
-        return;
-      }
+    var titleEl = document.getElementById("proj-title");
+    var tagsEl = document.getElementById("proj-tags");
+    var bodyEl = document.getElementById("proj-body");
 
-      document.title = project.title + " — Joel Flowstack";
-      titleEl.textContent = project.title;
-      tagsEl.textContent = (project.tags || []).join(" · ");
-      const mediaHtml = (project.media && project.media.length)
-        ? `<div class="project-media-grid">${project.media.map(m => {
-            if (m.type === "video") {
-              return `<div class="media-item"><video controls preload="none"${m.poster ? ` poster="${m.poster}"` : ""}><source src="${m.src}" type="video/mp4" /></video>${m.caption ? `<span class="media-caption">${m.caption}</span>` : ""}</div>`;
-            }
-            if (m.type === "tiktok") {
-              return `<div class="media-item"><blockquote class="tiktok-embed" cite="${m.url}" data-video-id="${m.videoId}" style="max-width:325px;min-width:280px;margin:0 auto;"><section></section></blockquote></div>`;
-            }
-            return `<div class="media-item"><img src="${m.src}" alt="${m.caption || ""}" />${m.caption ? `<span class="media-caption">${m.caption}</span>` : ""}</div>`;
-          }).join("")}</div>`
-        : "";
-      bodyEl.innerHTML = `<p>${project.description}</p>${mediaHtml}`;
+    // ---------- helpers ----------
+    function str(v) { return typeof v === "string" ? v.trim() : ""; }
 
-      // TikTok's embed script scans the DOM for .tiktok-embed blockquotes on
-      // load, so a dynamically-inserted one needs the script (re)injected —
-      // innerHTML-injected <script> tags never execute on their own.
-      if (project.media?.some(m => m.type === "tiktok")) {
-        const s = document.createElement("script");
-        s.async = true;
-        s.src = "https://www.tiktok.com/embed.js";
-        document.body.appendChild(s);
-      }
-    } catch (err) {
-      console.warn("[project] couldn't load content/projects.json:", err);
-      titleEl.textContent = "Couldn't load this project";
-      bodyEl.innerHTML = '<p style="color:var(--grey-dim);">Something went wrong fetching project data — <a href="portfolio">back to portfolio</a>.</p>';
+    function truncate(s, max) {
+      s = String(s || "").replace(/\s+/g, " ").trim();
+      if (s.length <= max) return s;
+      var cut = s.slice(0, max - 1);
+      var sp = cut.lastIndexOf(" ");
+      if (sp > max * 0.6) cut = cut.slice(0, sp);
+      return cut.replace(/[\s,;:.\-\u2013\u2014]+$/, "") + "\u2026";
     }
+
+    // https:// only (same-origin http allowed so local previews still work).
+    // Rejects javascript:, data:, URLs with credentials, control characters,
+    // and — when extRe is given — file types that don't match.
+    function safeUrl(raw, extRe) {
+      raw = str(raw);
+      if (!raw || raw.length > 2048 || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+      var u;
+      try { u = new URL(raw, window.location.href); } catch (e) { return null; }
+      if (u.username || u.password) return null;
+      var ok = u.protocol === "https:" || (u.protocol === "http:" && u.origin === window.location.origin);
+      if (!ok) return null;
+      if (extRe && !extRe.test(u.pathname)) return null;
+      return u;
+    }
+
+    // Absolute URL for metadata. Same-origin assets are rewritten onto the
+    // production domain so a preview deployment never leaks into og:image.
+    function absForSeo(u) {
+      return u.origin === window.location.origin ? SITE + u.pathname + u.search : u.href;
+    }
+
+    function setMeta(attr, key, value) {
+      var m = document.head.querySelector("meta[" + attr + '="' + key + '"]');
+      if (!m) {
+        m = document.createElement("meta");
+        m.setAttribute(attr, key);
+        document.head.appendChild(m);
+      }
+      m.setAttribute("content", value);
+    }
+    function removeMeta(attr, key) {
+      var m = document.head.querySelector("meta[" + attr + '="' + key + '"]');
+      if (m) m.remove();
+    }
+    function setCanonical(url) {
+      var l = document.head.querySelector('link[rel="canonical"]');
+      if (!url) { if (l) l.remove(); return; }
+      if (!l) {
+        l = document.createElement("link");
+        l.setAttribute("rel", "canonical");
+        document.head.appendChild(l);
+      }
+      l.setAttribute("href", url);
+    }
+    function removeJsonLd() {
+      var old = document.getElementById("project-jsonld");
+      if (old) old.remove();
+    }
+    function setJsonLd(obj) {
+      removeJsonLd();
+      var s = document.createElement("script");
+      s.type = "application/ld+json";
+      s.id = "project-jsonld";
+      s.textContent = JSON.stringify(obj).replace(/</g, "\\u003c");
+      document.head.appendChild(s);
+    }
+    function setSocialText(title, description) {
+      setMeta("name", "description", description);
+      setMeta("property", "og:title", title);
+      setMeta("property", "og:description", description);
+      setMeta("name", "twitter:title", title);
+      setMeta("name", "twitter:description", description);
+    }
+
+    // ---------- states ----------
+    function showNotFound() {
+      titleEl.textContent = "Project not found";
+      tagsEl.textContent = "";
+      var p = document.createElement("p");
+      p.style.color = "var(--grey-dim)";
+      p.appendChild(document.createTextNode("That project isn't in the list \u2014 it may have moved. "));
+      var a = document.createElement("a");
+      a.href = "portfolio";
+      a.textContent = "See everything currently listed";
+      p.appendChild(a);
+      p.appendChild(document.createTextNode("."));
+      bodyEl.replaceChildren(p);
+
+      document.title = "Project not found \u2014 " + BRAND;
+      setSocialText(document.title, "This project could not be found. Browse the current Joel FlowStack portfolio.");
+      // Not a real page: keep it out of the index and out of any
+      // project structured data. (The static HTML deliberately has no
+      // robots tag, so valid project pages are never blocked before
+      // this script runs.)
+      setMeta("name", "robots", "noindex, follow");
+      setCanonical(null);
+      removeMeta("property", "og:url");
+      removeJsonLd();
+    }
+
+    function showLoadError() {
+      // A network/JSON failure says nothing about whether the project
+      // exists, so no noindex here — just no project data.
+      titleEl.textContent = "Couldn't load this project";
+      tagsEl.textContent = "";
+      var p = document.createElement("p");
+      p.style.color = "var(--grey-dim)";
+      p.appendChild(document.createTextNode("Something went wrong fetching project data \u2014 "));
+      var a = document.createElement("a");
+      a.href = "portfolio";
+      a.textContent = "back to portfolio";
+      p.appendChild(a);
+      p.appendChild(document.createTextNode("."));
+      bodyEl.replaceChildren(p);
+      removeJsonLd();
+    }
+
+    // ---------- media ----------
+    // Builds the media grid from validated entries only. Returns the grid
+    // node (or null) plus what was actually rendered, so the SEO layer only
+    // ever describes media that is really on the page.
+    function buildMedia(project) {
+      var media = Array.isArray(project.media) ? project.media : [];
+      var title = str(project.title);
+      var rendered = { images: [], videos: [], hasTikTok: false };
+      var grid = document.createElement("div");
+      grid.className = "project-media-grid";
+
+      media.forEach(function (m) {
+        if (!m || typeof m !== "object") return;
+        var caption = str(m.caption);
+        var item = document.createElement("div");
+        item.className = "media-item";
+
+        if (m.type === "video") {
+          var u = safeUrl(m.src, VIDEO_RE);
+          if (!u) { console.warn("[project] skipped video with invalid src"); return; }
+          var ext = u.pathname.split(".").pop().toLowerCase();
+          var poster = m.poster ? safeUrl(m.poster, IMG_RE) : null;
+          var v = document.createElement("video");
+          v.controls = true;
+          v.preload = "none";
+          if (poster) v.poster = poster.href;
+          v.setAttribute("aria-label", caption || title);
+          var src = document.createElement("source");
+          src.src = u.href;
+          src.type = VIDEO_TYPES[ext] || "video/mp4";
+          v.appendChild(src);
+          v.appendChild(document.createTextNode("Your browser doesn't support embedded video \u2014 "));
+          var dl = document.createElement("a");
+          dl.href = u.href;
+          dl.textContent = "download it instead";
+          v.appendChild(dl);
+          item.appendChild(v);
+          rendered.videos.push({ url: u, poster: poster, caption: caption, type: src.type });
+        } else if (m.type === "tiktok") {
+          var tu = safeUrl(m.url);
+          var match = tu && (tu.hostname === "www.tiktok.com" || tu.hostname === "tiktok.com") && TIKTOK_PATH_RE.exec(tu.pathname);
+          if (!match) { console.warn("[project] skipped TikTok embed with invalid url"); return; }
+          var id = /^\d{5,30}$/.test(String(m.videoId || "")) ? String(m.videoId) : match[1];
+          var cite = tu.origin + tu.pathname;
+          var bq = document.createElement("blockquote");
+          bq.className = "tiktok-embed";
+          bq.setAttribute("cite", cite);
+          bq.setAttribute("data-video-id", id);
+          bq.style.cssText = "max-width:325px;min-width:280px;margin:0 auto;";
+          var sec = document.createElement("section");
+          var link = document.createElement("a");
+          link.href = cite;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = "Watch on TikTok";
+          sec.appendChild(link);
+          bq.appendChild(sec);
+          item.appendChild(bq);
+          rendered.hasTikTok = true;
+          grid.appendChild(item);
+          return; // TikTok's embed supplies its own caption/UI
+        } else {
+          // "image" (and any unspecified type, matching the old behaviour)
+          var iu = safeUrl(m.src, IMG_RE);
+          if (!iu) { console.warn("[project] skipped image with invalid src"); return; }
+          var img = document.createElement("img");
+          img.src = iu.href;
+          img.alt = caption || title;
+          img.loading = "lazy";
+          img.decoding = "async";
+          item.appendChild(img);
+          rendered.images.push({ url: iu, caption: caption });
+        }
+
+        if (caption) {
+          var cap = document.createElement("span");
+          cap.className = "media-caption";
+          cap.textContent = caption;
+          item.appendChild(cap);
+        }
+        grid.appendChild(item);
+      });
+
+      return { grid: grid.children.length ? grid : null, rendered: rendered };
+    }
+
+    // ---------- SEO ----------
+    function applySeo(project, slug, rendered) {
+      var title = str(project.title);
+      var fullDescription = str(project.description);
+      var pageUrl = SITE + "/project?slug=" + encodeURIComponent(slug);
+      var pageTitle = title + " \u2014 " + BRAND;
+      var metaDescription = truncate(fullDescription, 155) ||
+        "Project from the " + BRAND + " portfolio.";
+
+      // Best social image: first real screenshot, else a video poster, else the site card.
+      var shareImage = null, shareAlt = "";
+      if (rendered.images.length) {
+        shareImage = absForSeo(rendered.images[0].url);
+        shareAlt = rendered.images[0].caption || title;
+      } else {
+        for (var i = 0; i < rendered.videos.length; i++) {
+          if (rendered.videos[i].poster) {
+            shareImage = absForSeo(rendered.videos[i].poster);
+            shareAlt = rendered.videos[i].caption || title;
+            break;
+          }
+        }
+      }
+      var usingFallback = !shareImage;
+      if (usingFallback) { shareImage = FALLBACK_IMAGE; shareAlt = FALLBACK_IMAGE_ALT; }
+
+      document.title = pageTitle;
+      setSocialText(pageTitle, metaDescription);
+      setMeta("name", "robots", "index, follow, max-image-preview:large");
+      setCanonical(pageUrl);
+      setMeta("property", "og:url", pageUrl);
+      setMeta("property", "og:image", shareImage);
+      setMeta("property", "og:image:alt", shareAlt);
+      setMeta("name", "twitter:image", shareImage);
+      setMeta("name", "twitter:image:alt", shareAlt);
+      if (usingFallback) {
+        setMeta("property", "og:image:width", "1200");
+        setMeta("property", "og:image:height", "630");
+      } else {
+        // Real dimensions of a project image aren't known here, so don't
+        // claim the 1200x630 of the default card.
+        removeMeta("property", "og:image:width");
+        removeMeta("property", "og:image:height");
+      }
+
+      // ---- JSON-LD ----
+      var ORG = SITE + "/#organization";
+      var WEBSITE = SITE + "/#website";
+      var tags = (Array.isArray(project.tags) ? project.tags : []).map(str).filter(function (t) {
+        return t && !/^\W?\s*\d[\d.,]*$/.test(t); // drop price tags like "$3" from keywords
+      });
+
+      var work = {
+        "@type": "CreativeWork",
+        "@id": pageUrl + "#project",
+        "name": title,
+        "url": pageUrl,
+        "inLanguage": "en",
+        "author": { "@id": ORG },
+        "creator": { "@id": ORG },
+        "publisher": { "@id": ORG },
+        "isPartOf": { "@id": SITE + "/portfolio#project-list" },
+        "mainEntityOfPage": { "@id": pageUrl + "#webpage" }
+      };
+      if (fullDescription) work.description = fullDescription;
+      if (tags.length) work.keywords = tags.join(", ");
+      if (!usingFallback) work.image = shareImage;
+
+      var associated = [];
+      rendered.images.forEach(function (im) {
+        var o = { "@type": "ImageObject", "contentUrl": absForSeo(im.url) };
+        if (im.caption) o.caption = im.caption;
+        associated.push(o);
+      });
+      rendered.videos.forEach(function (vd) {
+        var o = { "@type": "MediaObject", "contentUrl": absForSeo(vd.url), "encodingFormat": vd.type };
+        if (vd.caption) o.name = vd.caption;
+        if (vd.poster) o.thumbnailUrl = absForSeo(vd.poster);
+        associated.push(o);
+      });
+      if (associated.length) work.associatedMedia = associated;
+
+      setJsonLd({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": ORG,
+            "name": BRAND,
+            "url": SITE + "/",
+            "logo": { "@type": "ImageObject", "url": SITE + "/assets/logo.png" }
+          },
+          {
+            "@type": "WebSite",
+            "@id": WEBSITE,
+            "url": SITE + "/",
+            "name": BRAND,
+            "publisher": { "@id": ORG },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebPage",
+            "@id": pageUrl + "#webpage",
+            "url": pageUrl,
+            "name": pageTitle,
+            "description": metaDescription,
+            "inLanguage": "en",
+            "isPartOf": { "@id": WEBSITE },
+            "about": { "@id": pageUrl + "#project" },
+            "mainEntity": { "@id": pageUrl + "#project" },
+            "breadcrumb": { "@id": pageUrl + "#breadcrumb" },
+            "primaryImageOfPage": { "@type": "ImageObject", "url": shareImage }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": pageUrl + "#breadcrumb",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": BRAND, "item": SITE + "/" },
+              { "@type": "ListItem", "position": 2, "name": "Portfolio", "item": SITE + "/portfolio" },
+              { "@type": "ListItem", "position": 3, "name": title, "item": pageUrl }
+            ]
+          },
+          work
+        ]
+      });
+    }
+
+    // ---------- main ----------
+    (async function loadProject() {
+      // slugify() the raw param so ?slug=AI-Video-Creation still resolves;
+      // the canonical URL always uses the normalised slug.
+      var slug = slugify(new URLSearchParams(window.location.search).get("slug") || "");
+      if (!slug) { showNotFound(); return; }
+
+      try {
+        var res = await fetch("content/projects.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var data = await res.json();
+        var projects = Array.isArray(data && data.projects) ? data.projects : [];
+        var project = projects.filter(function (p) {
+          return p && typeof p === "object" && slugify(p.title) === slug;
+        })[0];
+
+        if (!project) { showNotFound(); return; }
+
+        var title = str(project.title);
+        titleEl.textContent = title;
+        var tags = (Array.isArray(project.tags) ? project.tags : []).map(str).filter(Boolean);
+        tagsEl.textContent = tags.join(" \u00b7 ");
+
+        var nodes = [];
+        str(project.description).split(/\n{2,}/).forEach(function (para) {
+          para = para.trim();
+          if (!para) return;
+          var p = document.createElement("p");
+          p.textContent = para;
+          nodes.push(p);
+        });
+        var built = buildMedia(project);
+        if (built.grid) nodes.push(built.grid);
+        bodyEl.replaceChildren.apply(bodyEl, nodes);
+
+        applySeo(project, slug, built.rendered);
+
+        // TikTok's embed script scans the DOM for .tiktok-embed blockquotes on
+        // load, so a dynamically-inserted one needs the script (re)injected —
+        // injected <script> tags inside innerHTML never execute on their own.
+        if (built.rendered.hasTikTok && !document.querySelector('script[src="https://www.tiktok.com/embed.js"]')) {
+          var s = document.createElement("script");
+          s.async = true;
+          s.src = "https://www.tiktok.com/embed.js";
+          document.body.appendChild(s);
+        }
+      } catch (err) {
+        console.warn("[project] couldn't load content/projects.json:", err);
+        showLoadError();
+      }
+    })();
   })();
 </script>
 </body>
