@@ -286,18 +286,15 @@
       if (!p || typeof p !== "object") return null;
       var title = str(p.title);
       if (!title) return null;
-      var ext = p.externalUrl ? safeUrl(p.externalUrl) : null;
+      // Every card links to its own project-detail page. A project with a
+      // valid externalUrl (e.g. a Selar listing) gets its external CTA on
+      // that detail page, not on the card.
+      var hasExternal = !!(p.externalUrl && safeUrl(p.externalUrl));
 
       var a = document.createElement("a");
       a.className = "card interactive";
       a.setAttribute("data-reveal", "");
-      if (ext) {
-        a.href = ext.href;
-        a.target = "_blank";
-        a.rel = "noopener";
-      } else {
-        a.href = "project?slug=" + encodeURIComponent(slugify(title));
-      }
+      a.href = "project?slug=" + encodeURIComponent(slugify(title));
 
       var img = firstImage(p.media);
       if (img) {
@@ -331,13 +328,13 @@
       desc.textContent = str(p.description);
       a.appendChild(desc);
 
-      if (ext) {
+      if (hasExternal) {
         var wrap = document.createElement("p");
         wrap.style.marginTop = "12px";
         var cta = document.createElement("span");
         cta.className = "btn";
         cta.style.pointerEvents = "none";
-        cta.textContent = (str(p.ctaLabel) || "View") + " \u2197";
+        cta.textContent = "View details \u2192";
         wrap.appendChild(cta);
         a.appendChild(wrap);
       }

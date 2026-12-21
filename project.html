@@ -127,6 +127,12 @@
       return u;
     }
 
+    // External links (e.g. Selar) must be https:// — no same-origin http exception.
+    function safeExternalUrl(raw) {
+      var u = safeUrl(raw);
+      return u && u.protocol === "https:" ? u : null;
+    }
+
     // Absolute URL for metadata. Same-origin assets are rewritten onto the
     // production domain so a preview deployment never leaks into og:image.
     function absForSeo(u) {
@@ -217,6 +223,27 @@
       p.appendChild(document.createTextNode("."));
       bodyEl.replaceChildren(p);
       removeJsonLd();
+    }
+
+    // ---------- external CTA ----------
+    // Projects with a valid externalUrl (the Selar guides) show their own
+    // ctaLabel from projects.json as a button. Nothing is rendered when the
+    // URL is missing or fails validation.
+    function buildExternalCta(project) {
+      var u = project.externalUrl ? safeExternalUrl(project.externalUrl) : null;
+      if (!u) return null;
+      var label = str(project.ctaLabel) || ("View on " + u.hostname.replace(/^www\./, ""));
+      var wrap = document.createElement("p");
+      wrap.style.marginTop = "24px";
+      var a = document.createElement("a");
+      a.className = "btn btn-solid";
+      a.href = u.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.setAttribute("aria-label", label + " (opens in a new tab)");
+      a.textContent = label + " \u2197";
+      wrap.appendChild(a);
+      return wrap;
     }
 
     // ---------- media ----------
@@ -463,6 +490,8 @@
           p.textContent = para;
           nodes.push(p);
         });
+        var cta = buildExternalCta(project);
+        if (cta) nodes.push(cta);
         var built = buildMedia(project);
         if (built.grid) nodes.push(built.grid);
         bodyEl.replaceChildren.apply(bodyEl, nodes);
