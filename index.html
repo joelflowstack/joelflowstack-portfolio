@@ -28,6 +28,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="icon" href="assets/logo.png" type="image/png" />
 <link rel="stylesheet" href="css/global.css" />
+<link rel="preload" as="image" href="assets/logo-96.png" />
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -81,7 +82,23 @@
 </head>
 <body>
 
-<div id="boot-loader"><div class="pct">0%</div></div>
+<div id="boot-loader" role="status" aria-label="Loading Joel FlowStack">
+  <div class="boot-inner" aria-hidden="true">
+    <div class="boot-logo"><img src="assets/logo-96.png" alt="" width="72" height="72" decoding="async" /></div>
+    <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+    <div class="pct">0%</div>
+    <div class="boot-tips">
+      <span class="boot-tips-label">Did you know</span>
+      <div class="boot-tips-stack">
+        <p style="--i:0">Scroll and the cube tumbles, then locks &mdash; its tiles are the site&rsquo;s real navigation.</p>
+        <p style="--i:1">Press Ctrl+K (&#8984;K on Mac) on any page to jump straight to where you want to go.</p>
+        <p style="--i:2">Once the cube locks, the arrow keys and Enter work too.</p>
+        <p style="--i:3">The button in the bottom-right corner opens Flow V3, a live AI agent you can actually talk to.</p>
+        <p style="--i:4">Effects feeling heavy? The &#9889; pill at the top-left switches between Auto, Full and Reduced.</p>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="site-nav"><noscript><nav aria-label="Primary" style="padding:16px 24px;"><ul style="display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:0;padding:0;"><li><a href="/">Joel FlowStack</a></li><li><a href="/home">Home</a></li><li><a href="/about">About</a></li><li><a href="/services">Services</a></li><li><a href="/portfolio">Portfolio</a></li><li><a href="/blog">Blog</a></li><li><a href="/contact">Contact</a></li></ul></nav></noscript></div>
 

@@ -1152,6 +1152,8 @@ import * as THREE from "three";
     if (loaderPct) {
       const pct = Math.round((sumFrac / pieces.length) * 100);
       loaderPct.textContent = Math.min(100, pct) + "%";
+      const loaderFill = document.querySelector("#boot-loader .boot-bar-fill");
+      if (loaderFill) loaderFill.style.transform = "scaleX(" + Math.min(1, pct / 100) + ")";
     }
     if (allSettled) {
       bootDone = true;

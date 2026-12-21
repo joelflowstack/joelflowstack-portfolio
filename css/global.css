@@ -475,9 +475,81 @@ section.tight { padding: 80px 0; }
   display: flex; align-items: center; justify-content: center;
   transition: opacity .5s var(--ease-out);
 }
+#boot-loader .boot-inner {
+  display: flex; flex-direction: column; align-items: center;
+  width: min(86vw, 360px);
+}
+/* Logo bobs gently while two rings ripple out from behind it. Everything
+   animated here is transform/opacity only (no blur, filter or blend mode),
+   and it is pure CSS so it plays during the three.js download too — before
+   any script has run — which is exactly when the old static "0%" sat there. */
+#boot-loader .boot-logo {
+  position: relative; width: 72px; height: 72px;
+  animation: boot-bob 2.4s ease-in-out infinite;
+}
+#boot-loader .boot-logo img {
+  position: relative; z-index: 1;
+  width: 100%; height: 100%; border-radius: 18px;
+}
+#boot-loader .boot-logo::before,
+#boot-loader .boot-logo::after {
+  content: ""; position: absolute; inset: 0; border-radius: 18px;
+  border: 1px solid rgb(var(--accent-rgb, 63,169,232));
+  opacity: 0; animation: boot-ring 2.4s ease-out infinite;
+}
+#boot-loader .boot-logo::after { animation-delay: 1.2s; }
+@keyframes boot-bob  { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes boot-ring { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.7); opacity: 0; } }
+
+/* Progress bar: cube.js sets the fill's scaleX from the same real
+   boot-solve progress that drives the percentage. */
+#boot-loader .boot-bar {
+  margin-top: 36px; width: 180px; height: 2px; border-radius: 2px;
+  background: rgba(255,255,255,.1); overflow: hidden;
+}
+#boot-loader .boot-bar-fill {
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, var(--white), rgb(var(--accent-rgb, 63,169,232)));
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform .15s linear; will-change: transform;
+}
 #boot-loader .pct {
+  margin-top: 12px;
   font-family: var(--font-mono); font-size: .85rem; letter-spacing: .2em;
   color: var(--grey);
+}
+
+/* "Did you know" tips, cross-fading one at a time (Discord-style). Pure CSS:
+   five tips x 2.2s = an 11s cycle, each tip offset by its --i index. */
+#boot-loader .boot-tips { margin-top: 34px; width: 100%; text-align: center; }
+#boot-loader .boot-tips-label {
+  font-family: var(--font-mono); font-size: .62rem; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--grey-dim);
+}
+#boot-loader .boot-tips-stack { position: relative; height: 4.6em; margin-top: 10px; }
+#boot-loader .boot-tips-stack p {
+  position: absolute; top: 0; left: 0; right: 0; margin: 0;
+  font-family: var(--font-body); font-size: .86rem; line-height: 1.5; color: var(--grey);
+  opacity: 0;
+  animation: boot-tip 11s linear infinite;
+  animation-delay: calc(var(--i) * 2.2s);
+}
+@keyframes boot-tip {
+  0%   { opacity: 0; transform: translateY(6px); }
+  2%   { opacity: 1; transform: translateY(0); }
+  17%  { opacity: 1; transform: translateY(0); }
+  20%  { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The global reduced-motion rule only shortens durations, which would make
+     infinite animations flicker — so switch these off outright and just show
+     the first tip. */
+  #boot-loader .boot-logo,
+  #boot-loader .boot-tips-stack p { animation: none; }
+  #boot-loader .boot-logo::before,
+  #boot-loader .boot-logo::after { display: none; }
+  #boot-loader .boot-tips-stack p:first-child { opacity: 1; }
 }
 #boot-loader.hidden { opacity: 0; pointer-events: none; }
 
