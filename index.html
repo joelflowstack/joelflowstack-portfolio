@@ -4,23 +4,23 @@
 <meta charset="UTF-8" />
 <style>@view-transition { navigation: auto; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Joel Flowstack — 3D Web, AI Agents & Automation</title>
-<meta name="description" content="Joel Flowstack: 3D interactive websites, AI chatbots and agents, Discord/Telegram/WhatsApp bots, n8n workflow automation, Telegram ad campaigns, and AI-generated video — one solo studio, six things done properly." />
+<title>Joel FlowStack — 3D Web, AI Agents & Automation</title>
+<meta name="description" content="Joel FlowStack is a solo digital studio building interactive 3D websites, AI chatbots and agents, platform bots, n8n automation, Telegram Ads and AI video." />
 <link rel="canonical" href="https://joelflowstack-portfolio.vercel.app/" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Joel Flowstack" />
-<meta property="og:title" content="Joel Flowstack — 3D Web, AI Agents & Automation" />
-<meta property="og:description" content="Joel Flowstack: 3D interactive websites, AI chatbots and agents, Discord/Telegram/WhatsApp bots, n8n workflow automation, Telegram ad campaigns, and AI-generated video — one solo studio, six things done properly." />
+<meta property="og:site_name" content="Joel FlowStack" />
+<meta property="og:title" content="Joel FlowStack — 3D Web, AI Agents & Automation" />
+<meta property="og:description" content="Joel FlowStack is a solo digital studio building interactive 3D websites, AI chatbots and agents, platform bots, n8n automation, Telegram Ads and AI video." />
 <meta property="og:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta property="og:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <meta property="og:url" content="https://joelflowstack-portfolio.vercel.app/" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Joel Flowstack — 3D Web, AI Agents & Automation" />
-<meta name="twitter:description" content="Joel Flowstack: 3D interactive websites, AI chatbots and agents, Discord/Telegram/WhatsApp bots, n8n workflow automation, Telegram ad campaigns, and AI-generated video — one solo studio, six things done properly." />
+<meta name="twitter:title" content="Joel FlowStack — 3D Web, AI Agents & Automation" />
+<meta name="twitter:description" content="Joel FlowStack is a solo digital studio building interactive 3D websites, AI chatbots and agents, platform bots, n8n automation, Telegram Ads and AI video." />
 <meta name="twitter:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
-<meta name="twitter:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta name="twitter:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <link rel="apple-touch-icon" href="assets/logo.png" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -73,18 +73,22 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"
   }
 }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
 </head>
 <body>
 
 <div id="boot-loader"><div class="pct">0%</div></div>
 
-<div id="site-nav"></div>
+<div id="site-nav"><noscript><nav aria-label="Primary" style="padding:16px 24px;"><ul style="display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:0;padding:0;"><li><a href="/">Joel FlowStack</a></li><li><a href="/home">Home</a></li><li><a href="/about">About</a></li><li><a href="/services">Services</a></li><li><a href="/portfolio">Portfolio</a></li><li><a href="/blog">Blog</a></li><li><a href="/contact">Contact</a></li></ul></nav></noscript></div>
+
+<main id="main">
 
 <section id="scroll-hero">
+  <h1 style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;">Joel FlowStack — 3D Web, AI Agents &amp; Automation</h1>
   <div class="pin-stage">
     <canvas id="cube-canvas"></canvas>
     <div id="nav-tile-labels"></div>
@@ -146,6 +150,8 @@
   </div>
   <div id="flow-status-panel" class="flow-status-panel" data-reveal></div>
 </section>
+
+</main>
 
 <div id="site-footer"></div>
 

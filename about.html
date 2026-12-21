@@ -4,23 +4,23 @@
 <meta charset="UTF-8" />
 <style>@view-transition { navigation: auto; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>About — Joel Flowstack</title>
-<meta name="description" content="Joel Flowstack is a solo digital studio — no agency layer, no account managers, just the person building your project from first sketch to deployed commit." />
+<title>About — Joel FlowStack</title>
+<meta name="description" content="Joel FlowStack is a solo digital studio — no agency layer, no account managers, just the person building your project from first sketch to deployed commit." />
 <link rel="canonical" href="https://joelflowstack-portfolio.vercel.app/about" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Joel Flowstack" />
-<meta property="og:title" content="About — Joel Flowstack" />
-<meta property="og:description" content="Joel Flowstack is a solo digital studio — no agency layer, no account managers, just the person building your project from first sketch to deployed commit." />
+<meta property="og:site_name" content="Joel FlowStack" />
+<meta property="og:title" content="About — Joel FlowStack" />
+<meta property="og:description" content="Joel FlowStack is a solo digital studio — no agency layer, no account managers, just the person building your project from first sketch to deployed commit." />
 <meta property="og:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta property="og:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <meta property="og:url" content="https://joelflowstack-portfolio.vercel.app/about" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="About — Joel Flowstack" />
-<meta name="twitter:description" content="Joel Flowstack is a solo digital studio — no agency layer, no account managers, just the person building your project from first sketch to deployed commit." />
+<meta name="twitter:title" content="About — Joel FlowStack" />
+<meta name="twitter:description" content="Joel FlowStack is a solo digital studio — no agency layer, no account managers, just the person building your project from first sketch to deployed commit." />
 <meta name="twitter:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
-<meta name="twitter:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta name="twitter:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <link rel="apple-touch-icon" href="assets/logo.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,19 +28,22 @@
 <link rel="icon" href="assets/logo.png" type="image/png" />
 <link rel="stylesheet" href="css/global.css" />
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
 </head>
 <body>
 
-<div id="site-nav"></div>
+<div id="site-nav"><noscript><nav aria-label="Primary" style="padding:16px 24px;"><ul style="display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:0;padding:0;"><li><a href="/">Joel FlowStack</a></li><li><a href="/home">Home</a></li><li><a href="/about">About</a></li><li><a href="/services">Services</a></li><li><a href="/portfolio">Portfolio</a></li><li><a href="/blog">Blog</a></li><li><a href="/contact">Contact</a></li></ul></nav></noscript></div>
+
+<main id="main">
 
 <header class="page-hero">
   <canvas id="cube-canvas"></canvas>
   <div class="container hero-copy">
     <span class="eyebrow">About</span>
     <h1>One builder, full stack of the weird stuff.</h1>
-    <p class="lede">Joel Flowstack is a solo digital studio — no agency layer, no account managers, just the person building your project, from the first sketch to the deployed commit.</p>
+    <p class="lede">Joel FlowStack is a solo digital studio — no agency layer, no account managers, just the person building your project, from the first sketch to the deployed commit.</p>
   </div>
 </header>
 
@@ -54,7 +57,7 @@
       <p>The studio's own site is the proof: the Rubik's cube you scrolled through on the way in was built the same way every client project is — piece by piece, tested in production, corrected in public. Nothing here is a mockup pretending to be a product.</p>
     </div>
     <div data-reveal>
-      <img src="assets/joel-portrait.jpg" alt="Joel Flowstack" style="border-radius:var(--radius); border:1px solid var(--line-soft); width:100%; max-width:340px;" />
+      <img src="assets/joel-portrait.jpg" alt="Portrait of Joel FlowStack" width="700" height="875" decoding="async" style="border-radius:var(--radius); border:1px solid var(--line-soft); width:100%; max-width:340px; height:auto;" />
     </div>
   </div>
 </section>
@@ -111,6 +114,8 @@
   <h2>Have a project in mind?</h2>
   <a class="btn btn-solid" href="contact">Get in touch</a>
 </section>
+
+</main>
 
 <div id="site-footer"></div>
 

@@ -4,23 +4,23 @@
 <meta charset="UTF-8" />
 <style>@view-transition { navigation: auto; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Home — Joel Flowstack</title>
-<meta name="description" content="Joel Flowstack: 3D interactive websites, AI chatbots and agents, Discord/Telegram/WhatsApp bots, n8n workflow automation, Telegram ad campaigns, and AI-generated video — one solo studio, six things done properly." />
+<title>Home — Joel FlowStack</title>
+<meta name="description" content="What Joel FlowStack builds, how a project runs from scope to support in four stages, and where to find the services, portfolio, blog and contact pages." />
 <link rel="canonical" href="https://joelflowstack-portfolio.vercel.app/home" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Joel Flowstack" />
-<meta property="og:title" content="Home — Joel Flowstack" />
-<meta property="og:description" content="Joel Flowstack: 3D interactive websites, AI chatbots and agents, Discord/Telegram/WhatsApp bots, n8n workflow automation, Telegram ad campaigns, and AI-generated video — one solo studio, six things done properly." />
+<meta property="og:site_name" content="Joel FlowStack" />
+<meta property="og:title" content="Home — Joel FlowStack" />
+<meta property="og:description" content="What Joel FlowStack builds, how a project runs from scope to support in four stages, and where to find the services, portfolio, blog and contact pages." />
 <meta property="og:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta property="og:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <meta property="og:url" content="https://joelflowstack-portfolio.vercel.app/home" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Home — Joel Flowstack" />
-<meta name="twitter:description" content="Joel Flowstack: 3D interactive websites, AI chatbots and agents, Discord/Telegram/WhatsApp bots, n8n workflow automation, Telegram ad campaigns, and AI-generated video — one solo studio, six things done properly." />
+<meta name="twitter:title" content="Home — Joel FlowStack" />
+<meta name="twitter:description" content="What Joel FlowStack builds, how a project runs from scope to support in four stages, and where to find the services, portfolio, blog and contact pages." />
 <meta name="twitter:image" content="https://joelflowstack-portfolio.vercel.app/assets/og-image.jpg" />
-<meta name="twitter:image:alt" content="Joel Flowstack: 3D websites, AI agents, platform bots and workflow automation" />
+<meta name="twitter:image:alt" content="Joel FlowStack: 3D websites, AI agents, platform bots and workflow automation" />
 <link rel="apple-touch-icon" href="assets/logo.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,12 +28,15 @@
 <link rel="icon" href="assets/logo.png" type="image/png" />
 <link rel="stylesheet" href="css/global.css" />
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
 </head>
 <body>
 
-<div id="site-nav"></div>
+<div id="site-nav"><noscript><nav aria-label="Primary" style="padding:16px 24px;"><ul style="display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:0;padding:0;"><li><a href="/">Joel FlowStack</a></li><li><a href="/home">Home</a></li><li><a href="/about">About</a></li><li><a href="/services">Services</a></li><li><a href="/portfolio">Portfolio</a></li><li><a href="/blog">Blog</a></li><li><a href="/contact">Contact</a></li></ul></nav></noscript></div>
+
+<main id="main">
 
 <header class="page-hero">
   <canvas id="cube-canvas"></canvas>
@@ -53,7 +56,7 @@
   <p class="lede">Most agencies split "the visual thing" from "the technical thing." This one doesn't — because the most interesting projects need an interface that feels alive, backed by systems that actually work.</p>
   <div class="grid-3" style="margin-top:48px;">
     <div class="card interactive has-media" data-reveal>
-      <div class="card-media"><img src="assets/svc-3d.webp" alt="The Joel Flowstack navigation cube: a 3 by 3 grid of glass tiles labeled Home, About, Services, Portfolio, Blog, Contact, YouTube and TikTok, surrounded by floating crystal shards" width="1200" height="750" decoding="async"></div>
+      <div class="card-media"><img src="assets/svc-3d.webp" alt="The Joel FlowStack navigation cube: a 3 by 3 grid of glass tiles labeled Home, About, Services, Portfolio, Blog, Contact, YouTube and TikTok, surrounded by floating crystal shards" width="1200" height="750" decoding="async"></div>
       <span class="eyebrow">01</span>
       <h3>3D web</h3>
       <p>Three.js builds where the interface is the product, not decoration — like the cube you scrolled through to get here. Scroll-driven scenes, WebGL heroes, product visualizers that people actually remember.</p>
@@ -161,6 +164,8 @@
     </a>
   </div>
 </section>
+
+</main>
 
 <div id="site-footer"></div>
 

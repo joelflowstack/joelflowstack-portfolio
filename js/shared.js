@@ -130,7 +130,7 @@
     // its position:fixed genuinely means "relative to the viewport".
     mount.innerHTML = `
       <nav class="site-nav">
-        <a class="logo" href="/"><img src="assets/logo.png" alt="" width="26" height="26" style="border-radius:6px;vertical-align:middle;margin-right:8px;" /><b>JOEL</b> FLOWSTACK</a>
+        <a class="logo" href="/"><img src="assets/logo-96.png" alt="" width="26" height="26" style="border-radius:6px;vertical-align:middle;margin-right:8px;" /><b>JOEL</b> FLOWSTACK</a>
         <button id="cmdk-trigger" type="button" aria-label="Quick navigation (Ctrl+K)">
           <span>Search</span><kbd>&#8984;K</kbd>
         </button>
@@ -173,12 +173,12 @@
         <div class="container">
           <div class="foot-grid">
             <div>
-              <div class="logo" style="margin-bottom:10px;"><img src="assets/logo.png" alt="" width="22" height="22" style="border-radius:5px;vertical-align:middle;margin-right:8px;" />JOEL FLOWSTACK</div>
+              <div class="logo" style="margin-bottom:10px;"><img src="assets/logo-96.png" alt="" width="22" height="22" style="border-radius:5px;vertical-align:middle;margin-right:8px;" />JOEL FLOWSTACK</div>
               <a href="mailto:joelflowstack@gmail.com">joelflowstack@gmail.com</a>
             </div>
             <div class="socials">${socials}</div>
           </div>
-          <div class="fine">&copy; ${new Date().getFullYear()} Joel Flowstack. Built with Three.js, no build step.</div>
+          <div class="fine">&copy; ${new Date().getFullYear()} Joel FlowStack. Built with Three.js, no build step.</div>
         </div>
       </footer>`;
   }
