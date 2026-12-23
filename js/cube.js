@@ -1161,21 +1161,47 @@ import * as THREE from "three";
     syncLoop();
   });
 
-  // Landing page: the pinned stage is on screen exactly while the bottom edge
-  // of the viewport is still inside #scroll-hero (scrollP < 1; after that
-  // computeScrollP hides the stage). rootMargin "-100% 0 0 0" shrinks the
-  // observer's root to a zero-height line along the bottom edge of the
-  // viewport, so the hero "intersects" precisely while it spans that line.
+  // Landing page: the pinned stage is on screen exactly while the hero's
+  // bottom edge is still below the bottom of the viewport (scrollP < 1 — the
+  // moment computeScrollP adds .hero-passed and hides the stage). That is
+  // observed with plain geometry rather than rootMargin arithmetic (percentage
+  // or pixel margins have to match the observer's real root size, and a margin
+  // larger than the root silently inverts the rectangle and the cube would
+  // never render):
+  //   - the hero itself        -> heroIn:  any part of the hero is on screen
+  //   - a 1px sentinel placed  -> endIn:   the hero's bottom edge has reached
+  //     directly under the hero             the viewport (stage is hidden now)
+  // The cube runs while heroIn && !endIn. Nothing here depends on viewport
+  // size, so resizes and rotation need no special handling — the browser
+  // re-evaluates intersections whenever geometry changes.
   // Other pages: the decorative canvas is observed directly. No
   // IntersectionObserver support just means the loop runs as it always did.
   function initVisibilityObserver() {
     if (!("IntersectionObserver" in window)) return;
     try {
-      const io = new IntersectionObserver((entries) => {
-        inViewport = entries[entries.length - 1].isIntersecting;
+      if (!PORTAL_MODE) {
+        new IntersectionObserver((entries) => {
+          inViewport = entries[entries.length - 1].isIntersecting;
+          syncLoop();
+        }).observe(canvas);
+        return;
+      }
+      let heroIn = true;  // optimistic until the first callbacks arrive, so the intro is never starved
+      let endIn = false;
+      const update = () => {
+        inViewport = heroIn && !endIn;
+        // Refresh scrollP / the .hero-passed class from the CURRENT geometry before the loop starts or stops.
+        // Otherwise a layout change with no scroll event (rotation, window resize, mobile URL-bar resize) could
+        // pause the loop while the fixed stage is still displayed — a frozen cube covering the page.
+        computeScrollP();
         syncLoop();
-      }, { rootMargin: PORTAL_MODE ? "-100% 0px 0px 0px" : "0px" });
-      io.observe(PORTAL_MODE ? heroEl : canvas);
+      };
+      const sentinel = document.createElement("div");
+      sentinel.setAttribute("aria-hidden", "true");
+      sentinel.style.cssText = "position:absolute;left:0;top:100%;width:1px;height:1px;pointer-events:none;visibility:hidden;";
+      heroEl.appendChild(sentinel); // #scroll-hero is position:relative, so top:100% is its bottom edge
+      new IntersectionObserver((entries) => { heroIn = entries[entries.length - 1].isIntersecting; update(); }).observe(heroEl);
+      new IntersectionObserver((entries) => { endIn = entries[entries.length - 1].isIntersecting; update(); }).observe(sentinel);
     } catch (err) {
       console.warn("[cube.js] visibility observer unavailable — rendering continuously:", err);
     }
