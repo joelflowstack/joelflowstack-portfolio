@@ -66,9 +66,29 @@
     }
   }
 
+  // Runs a task once the browser is idle, so non-essential requests can't
+  // compete with the first render and the cube's intro. `timeout` caps the
+  // wait; Safari has no requestIdleCallback, so it falls back to a timer.
+  function whenIdle(task, timeout) {
+    if ("requestIdleCallback" in window) requestIdleCallback(task, { timeout });
+    else setTimeout(task, Math.min(timeout, 1500));
+  }
+
   // A real pageview, sent on load rather than on unload, so it isn't
-  // lost if the tab gets killed before beforeunload fires.
-  sendEvent({ type: "pageview", page: window.location.pathname || "/" });
+  // lost if the tab gets killed before beforeunload fires. Same event and
+  // payload as before; it now waits for an idle moment (at most ~3s) instead
+  // of firing during first render, and is flushed immediately if the page is
+  // hidden or left before that — so a short visit is still counted, and it
+  // always reaches the backend BEFORE any bounce event (see beforeunload).
+  let pageviewSent = false;
+  function sendPageview() {
+    if (pageviewSent) return;
+    pageviewSent = true;
+    sendEvent({ type: "pageview", page: window.location.pathname || "/" });
+  }
+  whenIdle(sendPageview, 3000);
+  window.addEventListener("pagehide", sendPageview);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sendPageview(); });
 
   function trackScroll() {
     const pct = window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -77,6 +97,7 @@
   window.addEventListener("scroll", trackScroll, { passive: true });
   document.addEventListener("click", () => { analytics.clicks++; analytics.bounced = false; });
   window.addEventListener("beforeunload", () => {
+    sendPageview(); // no-op if already sent; guarantees pageview-then-bounce ordering
     if (analytics.bounced && analytics.maxScroll < 0.15) {
       sendEvent({ type: "bounce", page: window.location.pathname || "/" });
     }
@@ -209,10 +230,28 @@
     renderStatusPanel();
   }
 
+  // The badge/uptime check used to fire at DOMContentLoaded and every 90s
+  // forever, even from background tabs. Now: the first check waits for the page
+  // to finish loading and the browser to go idle (the status panel still paints
+  // its saved history immediately), then repeats every 90s only while the tab
+  // is visible; coming back to a tab that missed a check re-checks right away.
+  const STATUS_INTERVAL_MS = 90000;
+  let lastStatusCheckAt = 0;
+  function runStatusCheck() {
+    lastStatusCheckAt = Date.now();
+    checkStatus(applyStatus);
+  }
   function pollStatus() {
     renderStatusPanel(); // paint whatever history already exists from past visits immediately
-    checkStatus(applyStatus);
-    setInterval(() => checkStatus(applyStatus), 90000); // re-check every 90s while the tab is open
+    const start = () => whenIdle(() => {
+      runStatusCheck();
+      setInterval(() => { if (!document.hidden) runStatusCheck(); }, STATUS_INTERVAL_MS);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && Date.now() - lastStatusCheckAt >= STATUS_INTERVAL_MS) runStatusCheck();
+      });
+    }, 4000);
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
   }
 
   function buildWidget() {

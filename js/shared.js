@@ -21,15 +21,31 @@
   // inline <style>@view-transition{...}</style> tag in <head> is already
   // parsed by the time this script — loaded at the end of body — runs,
   // and it only needs to be in place before any future navigation click.
-  (function initTransitionMode() {
-    let mode = "auto";
-    try { mode = localStorage.getItem("flow-fx-mode") || "auto"; } catch {}
-    const reduced = mode === "low" || (mode === "auto" && window.innerWidth < 760);
+  function setReducedUi(reduced) {
     // Same signal drives the cheaper glass variant in global.css ("Liquid Glass layer").
     document.documentElement.classList.toggle("fx-low", reduced);
     const tag = Array.from(document.querySelectorAll("style")).find(s => s.textContent.includes("@view-transition"));
     if (tag) tag.textContent = `@view-transition { navigation: ${reduced ? "none" : "auto"}; }`;
+  }
+  (function initTransitionMode() {
+    let mode = "auto";
+    try { mode = localStorage.getItem("flow-fx-mode") || "auto"; } catch {}
+    setReducedUi(mode === "low" || (mode === "auto" && window.innerWidth < 760));
   })();
+  // cube.js announces "flow:fx-low" when it starts a device in reduced mode
+  // (software renderer) or downgrades one at runtime (sustained low FPS).
+  // Registered here, at top level, because cube.js's first event can fire
+  // before DOMContentLoaded — the pill/notice half of this lives in
+  // initFxControl.
+  window.addEventListener("flow:fx-low", () => setReducedUi(true));
+
+  // Runs a task once the browser is idle, so non-essential work can't compete
+  // with the first render and the cube's intro. `timeout` caps the wait;
+  // Safari has no requestIdleCallback, so it falls back to a short timer.
+  function whenIdle(task, timeout) {
+    if ("requestIdleCallback" in window) requestIdleCallback(task, { timeout });
+    else setTimeout(task, Math.min(timeout, 1500));
+  }
 
   // Fire-and-forget pageview beacon for the admin dashboard's visitor
   // count and bounce rate (see flow-V3's track_pageview action).
@@ -40,19 +56,38 @@
   // throws, never blocks anything, never visible to the visitor either
   // way — this is purely for the dashboard, not the page's own logic.
   (function trackPageview() {
-    try {
-      let sessionId = sessionStorage.getItem("flow-session-id");
-      if (!sessionId) {
-        sessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        sessionStorage.setItem("flow-session-id", sessionId);
-      }
-      fetch("https://flow-v3-mu.vercel.app/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "track_pageview", page: location.pathname, sessionId }),
-        keepalive: true,
-      }).catch(() => {});
-    } catch {}
+    // Same request, same payload as before — it just waits for an idle moment
+    // instead of firing during first render. If the visitor leaves (or hides
+    // the tab) before that happens it is sent right then, so a short visit
+    // is still counted.
+    let sent = false;
+    function send(leaving) {
+      if (sent) return;
+      sent = true;
+      try {
+        let sessionId = sessionStorage.getItem("flow-session-id");
+        if (!sessionId) {
+          sessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          sessionStorage.setItem("flow-session-id", sessionId);
+        }
+        const url = "https://flow-v3-mu.vercel.app/api/chat";
+        const payload = JSON.stringify({ action: "track_pageview", page: location.pathname, sessionId });
+        // While the page is being left, sendBeacon is the mechanism browsers
+        // guarantee to deliver (a JSON keepalive fetch can be dropped during
+        // unload) — the same approach flowbot.js already uses for its events.
+        // Same endpoint, same JSON body either way.
+        if (leaving && navigator.sendBeacon && navigator.sendBeacon(url, new Blob([payload], { type: "application/json" }))) return;
+        fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      } catch {}
+    }
+    whenIdle(() => send(false), 3000); // arrow wrapper: requestIdleCallback passes a deadline object, which must not be read as `leaving`
+    window.addEventListener("pagehide", () => send(true));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) send(true); });
   })();
 
   // Registers sw.js, whose only job is swapping the browser's default
@@ -702,29 +737,35 @@
       if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true;
     });
 
-    // One-time notice after cube.js auto-downgrades this device — the
-    // flag is written right before its reload and consumed (removed)
-    // here immediately, so it's shown exactly once, not on every
-    // subsequent page navigation while running in reduced mode.
-    let noticeShown = false;
-    try { noticeShown = localStorage.getItem("flow-fx-auto-notice") === "1"; } catch {}
-    if (noticeShown) {
-      try { localStorage.removeItem("flow-fx-auto-notice"); } catch {}
+    // cube.js can downgrade a struggling device while the page is running
+    // (see its downgradeToLowFX): it saves "low" itself and fires
+    // "flow:fx-low" with reason "fps" — no reload. This updates the pill and
+    // shows a deliberately small, one-time notice (kept compact so it can
+    // never become the page's largest-paint element). Restoring Full effects
+    // is the one action that needs a reload (antialiasing and material
+    // settings are fixed when the scene is built), so it is an explicit
+    // button, never automatic.
+    window.addEventListener("flow:fx-low", (e) => {
+      if (!e.detail || e.detail.reason !== "fps") return;
+      renderLabel();
+      menu.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === getFxMode())));
+      if (document.getElementById("fx-toast")) return;
       const toast = document.createElement("div");
       toast.id = "fx-toast";
+      toast.setAttribute("role", "status");
       toast.innerHTML = `
-        <span>This device seemed to be struggling with the 3D effects, so they've been reduced for smoother scrolling.</span>
+        <span>Effects reduced to keep things smooth.</span>
         <div class="fx-toast-actions">
-          <button data-action="restore">Restore full effects</button>
+          <button data-action="restore" title="Reloads the page to apply">Restore full effects &#8635;</button>
           <button data-action="dismiss" aria-label="Dismiss">&times;</button>
         </div>`;
       document.body.appendChild(toast);
-      toast.addEventListener("click", (e) => {
-        const action = e.target.closest("button")?.dataset.action;
+      toast.addEventListener("click", (ev) => {
+        const action = ev.target.closest("button")?.dataset.action;
         if (action === "restore") setFxMode("high");
         else if (action === "dismiss") toast.remove();
       });
-    }
+    });
   }
 
 })();

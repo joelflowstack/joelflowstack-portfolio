@@ -125,7 +125,20 @@ import * as THREE from "three";
   let scrollDirty = true; // set on scroll, consumed once per rendered frame in animate() — see onScroll
   let pinStageEl = null; // cached in init(), avoids a querySelector on every scroll event
   let cornerGlowShown = false; // one-time latch — see the corner-glow fade-in trigger in updatePortalFrame
-  let rafPaused = false; // must be declared before the first animate() call below, or referencing it inside animate() throws (temporal dead zone) on that first call
+  // ---- Render-loop gating ----
+  // Declared up here (not next to the functions that use them) for the same
+  // reason rafPaused used to be: animate() runs for the first time before
+  // later `let`s are reached, and touching one then is a TDZ ReferenceError.
+  //   rafId      id of the ONE queued animation frame (0 = none queued). The
+  //              loop is only ever (re)started through syncLoop(), which
+  //              refuses to queue a second frame while one is pending — so
+  //              two loops can never run at once.
+  //   docVisible tab visibility (document.hidden)
+  //   inViewport whether the 3D scene can currently be seen — see
+  //              initVisibilityObserver()
+  let rafId = 0;
+  let docVisible = !document.hidden;
+  let inViewport = true;
   // Perf-stats overlay state (see toggleStats/updateStats further down). Declared
   // here, not next to those functions: animate() calls updateStats() on its very
   // first run, which happens before execution reaches that later point in the
@@ -153,7 +166,34 @@ import * as THREE from "three";
     try { return localStorage.getItem(FX_KEY) || "auto"; } catch { return "auto"; }
   }
   let fxMode = getFxMode();
-  let lowFX = fxMode === "low" ? true : fxMode === "high" ? false : isMobile;
+  // A software rasteriser (SwiftShader, llvmpipe, Windows' basic driver, or a
+  // GPU the browser has blocklisted) renders every WebGL pixel on the CPU, so
+  // full effects can't run smoothly there no matter what — start those
+  // devices in reduced mode from the very first frame instead of letting them
+  // struggle for several seconds first. Only consulted in "auto": an explicit
+  // Full choice is always honoured. Re-applied on resize (see onResize) so a
+  // window resize can't silently flip it back off.
+  function detectSoftwareRenderer() {
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (!gl) return false;
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+      const lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext(); // release the probe context immediately
+      return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch (e) {
+      return false;
+    }
+  }
+  const softwareGL = fxMode === "auto" && detectSoftwareRenderer();
+  let lowFX = fxMode === "low" ? true : fxMode === "high" ? false : (isMobile || softwareGL);
+  if (softwareGL) {
+    // Silent (no toast) — nothing "happened" to the visitor; this is just the
+    // starting point. Lets shared.js match its own reduced-mode CSS/transition.
+    window.dispatchEvent(new CustomEvent("flow:fx-low", { detail: { reason: "software" } }));
+  }
 
   // Runtime framerate watch — only active while fxMode is "auto" and
   // still on full effects. Measures real, sustained framerate (not a
@@ -162,9 +202,12 @@ import * as THREE from "three";
   // from the start but the viewport-width guess couldn't tell (a
   // Chromebook or older laptop with a normal-width screen but a weak
   // GPU, for instance). Saves the same preference the manual toggle
-  // uses and reloads once, so the device gets a clean low-FX init
-  // instead of trying to hot-swap already-built materials/renderer
-  // settings mid-session.
+  // uses and applies the reduced settings to the LIVE scene — no page
+  // reload (a reload during loading is itself costly and put the page
+  // through a second boot). See applyLowFXNow() for exactly which settings
+  // can be changed in place; antialiasing can't, so that one takes effect
+  // on the next page load, which already starts in reduced mode because
+  // the preference is saved.
   let fxCheckStartElapsed = null;
   let fxCheckFrameCount = 0;
   let fxBadWindows = 0;
@@ -183,11 +226,7 @@ import * as THREE from "three";
     if (avgFps < FX_FPS_THRESHOLD) {
       fxBadWindows++;
       if (fxBadWindows >= FX_BAD_WINDOWS_NEEDED) {
-        try {
-          localStorage.setItem(FX_KEY, "low");
-          localStorage.setItem("flow-fx-auto-notice", "1"); // shared.js shows a one-time toast after reload, explaining what happened and how to undo it
-        } catch {}
-        location.reload();
+        downgradeToLowFX();
         return;
       }
     } else {
@@ -195,6 +234,61 @@ import * as THREE from "three";
     }
     fxCheckStartElapsed = elapsed;
     fxCheckFrameCount = 0;
+  }
+  // Auto-downgrade, no reload. fxMode becomes "low" first so the monitor above
+  // stops and onResize can't flip lowFX back; the saved preference makes every
+  // later page start reduced from its first frame (and is what keeps this a
+  // one-time event — there is nothing left to downgrade, so no loop is
+  // possible). shared.js listens for the event to update the effects pill,
+  // the reduced-glass CSS and the one-time notice.
+  function downgradeToLowFX() {
+    fxMode = "low";
+    try { localStorage.setItem(FX_KEY, "low"); } catch {}
+    applyLowFXNow();
+    window.dispatchEvent(new CustomEvent("flow:fx-low", { detail: { reason: "fps" } }));
+  }
+
+  // Applies, to the already-built scene, every reduced-effects setting that
+  // CAN be changed in place:
+  //   pixel ratio  renderer.setPixelRatio — takes effect immediately
+  //   clearcoat    zeroed on every physical material + needsUpdate, which makes
+  //                three.js recompile those shaders without the clearcoat term
+  //   shards       the extra glass shards are removed (to the same counts
+  //                buildFloatingGlass uses when lowFX is set at creation)
+  //   env map      the reflection map is released (portal page only)
+  // NOT possible in place: antialiasing (MSAA is a context attribute fixed when
+  // the WebGL context is created). That is the one setting that waits for the
+  // next load.
+  function applyLowFXNow() {
+    lowFX = true;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+    const mats = new Set();
+    scene.traverse((o) => {
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
+    });
+    Object.keys(plasticMatCache).forEach((k) => mats.add(plasticMatCache[k]));
+    if (blackFaceMatCache) mats.add(blackFaceMatCache);
+    mats.forEach((m) => {
+      if (m.isMeshPhysicalMaterial && m.clearcoat > 0) {
+        m.clearcoat = 0;
+        m.needsUpdate = true;
+      }
+    });
+
+    if (floatingGlass) {
+      const keep = PORTAL_MODE ? 11 : 6;
+      while (floatingGlass.length > keep) {
+        const shard = floatingGlass.pop();
+        scene.remove(shard);
+        shard.material.dispose();
+      }
+    }
+
+    if (scene.environment) {
+      scene.environment.dispose();
+      scene.environment = null;
+    }
   }
   let checkerTexCache = {}; // keyed by parity (0/1) — see makeCheckerTexture
   let plasticMatCache = {}; // keyed by parity (0/1) — see makePlasticMaterial
@@ -305,6 +399,7 @@ import * as THREE from "three";
     window.addEventListener("resize", onResize);
 
     bootStart = performance.now();
+    initVisibilityObserver();
 
     // Two halves of the same fix, both about WebGL context accumulation:
     //
@@ -675,6 +770,11 @@ import * as THREE from "three";
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
     new THREE.TextureLoader().load("assets/nebula-bg.jpg", (envTex) => {
+      if (lowFX) { // reduced mode kicked in while this was still loading
+        envTex.dispose();
+        pmremGenerator.dispose();
+        return;
+      }
       envTex.mapping = THREE.EquirectangularReflectionMapping;
       envTex.colorSpace = THREE.SRGBColorSpace;
       scene.environment = pmremGenerator.fromEquirectangular(envTex).texture;
@@ -884,7 +984,7 @@ import * as THREE from "three";
     // (from the toggle control, or from an auto-detected downgrade)
     // should survive rotating a phone or resizing a window, not get
     // silently overwritten by the viewport-width guess.
-    if (fxMode === "auto") lowFX = isMobile;
+    if (fxMode === "auto") lowFX = isMobile || softwareGL;
     renderer.setSize(window.innerWidth, window.innerHeight);
     const pixelRatioCap = lowFX ? 1.5 : 1.75;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
@@ -946,7 +1046,7 @@ import * as THREE from "three";
   // the same scrollP/scatterActive checks onPortalClick already uses, so
   // arrow keys don't do anything before the cube is actually locked.
   function onPortalKeydown(e) {
-    if (scatterActive || bootStart === null || !bootDone) return;
+    if (scatterActive || bootStart === null || !bootDone || !inViewport) return; // !inViewport: the cube isn't on screen, so arrow keys/Enter must not drive it
     if (scrollP < LOCK_POINT) return;
     const count = NAV_ITEMS.length;
 
@@ -997,6 +1097,7 @@ import * as THREE from "three";
     scatterActive = true;
     scatterStart = performance.now();
     scatterTargetHref = href;
+    syncLoop(); // the scatter-then-navigate animation must always get frames to finish
   }
 
   // ---------------------------------------------------------------
@@ -1025,18 +1126,60 @@ import * as THREE from "three";
   // ---------------------------------------------------------------
   // ANIMATE
   // ---------------------------------------------------------------
-  // Stops the WebGL loop entirely while the tab is hidden — a real GPU/
-  // battery win, and safe to do here specifically because every frame
-  // is recomputed from clock.getElapsedTime()/scrollP rather than any
-  // saved "last frame" state, so there's nothing to restore on resume.
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      rafPaused = true;
-    } else if (rafPaused) {
-      rafPaused = false;
-      requestAnimationFrame(animate);
+  // ONE controller decides whether the WebGL loop runs, from two signals that
+  // are combined here and nowhere else: the tab is visible AND the scene can
+  // be seen. Safe to stop and restart because every frame is recomputed from
+  // clock.getElapsedTime()/scrollP — there is no saved "last frame" state.
+  //
+  // It keeps running regardless of viewport while the intro (bootDone) or a
+  // click-scatter is in progress, so those always finish and the loading
+  // screen always clears.
+  function shouldRender() {
+    return docVisible && (inViewport || !bootDone || scatterActive);
+  }
+
+  // Idempotent: call it whenever any input to shouldRender() changes. Starting
+  // is gated on rafId so a second frame can never be queued while one is
+  // pending (the old resume path queued an extra frame while the one from
+  // before the pause was still outstanding, leaving two loops running).
+  function syncLoop() {
+    if (shouldRender()) {
+      if (!rafId) {
+        scrollDirty = true;         // re-read scroll position first, so the cube doesn't resume at a stale angle
+        fxCheckStartElapsed = null; // the paused gap isn't a "slow frame" — restart the FPS sample
+        fxBadWindows = 0;
+        rafId = requestAnimationFrame(animate);
+      }
+    } else if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
     }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    docVisible = !document.hidden;
+    syncLoop();
   });
+
+  // Landing page: the pinned stage is on screen exactly while the bottom edge
+  // of the viewport is still inside #scroll-hero (scrollP < 1; after that
+  // computeScrollP hides the stage). rootMargin "-100% 0 0 0" shrinks the
+  // observer's root to a zero-height line along the bottom edge of the
+  // viewport, so the hero "intersects" precisely while it spans that line.
+  // Other pages: the decorative canvas is observed directly. No
+  // IntersectionObserver support just means the loop runs as it always did.
+  function initVisibilityObserver() {
+    if (!("IntersectionObserver" in window)) return;
+    try {
+      const io = new IntersectionObserver((entries) => {
+        inViewport = entries[entries.length - 1].isIntersecting;
+        syncLoop();
+      }, { rootMargin: PORTAL_MODE ? "-100% 0px 0px 0px" : "0px" });
+      io.observe(PORTAL_MODE ? heroEl : canvas);
+    } catch (err) {
+      console.warn("[cube.js] visibility observer unavailable — rendering continuously:", err);
+    }
+  }
 
   // ---------- Hidden perf stats overlay ----------
   // Ctrl+Alt+Shift+D toggles a small on-screen readout of FPS and the
@@ -1082,8 +1225,9 @@ import * as THREE from "three";
   }
 
   function animate() {
-    if (rafPaused) return;
-    requestAnimationFrame(animate);
+    rafId = 0; // this frame has now fired — nothing is queued until we queue the next one below
+    if (!shouldRender()) return;
+    rafId = requestAnimationFrame(animate);
     const elapsed = clock.getElapsedTime();
 
     if (scrollDirty) {
