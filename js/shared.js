@@ -46,6 +46,13 @@
     if ("requestIdleCallback" in window) requestIdleCallback(task, { timeout });
     else setTimeout(task, Math.min(timeout, 1500));
   }
+  // Starts `delay` ms after the window "load" event, so none of this competes
+  // with first paint, the loading screen or the cube's intro.
+  function afterLoad(task, delay) {
+    const go = () => setTimeout(task, delay);
+    if (document.readyState === "complete") go();
+    else window.addEventListener("load", go, { once: true });
+  }
 
   // Fire-and-forget pageview beacon for the admin dashboard's visitor
   // count and bounce rate (see flow-V3's track_pageview action).
@@ -85,7 +92,7 @@
         }).catch(() => {});
       } catch {}
     }
-    whenIdle(() => send(false), 3000); // arrow wrapper: requestIdleCallback passes a deadline object, which must not be read as `leaving`
+    afterLoad(() => whenIdle(() => send(false), 3000), 5000); // arrow wrapper: requestIdleCallback passes a deadline object, which must not be read as `leaving`
     window.addEventListener("pagehide", () => send(true));
     document.addEventListener("visibilitychange", () => { if (document.hidden) send(true); });
   })();
@@ -530,10 +537,49 @@
     // time to try again — respecting that (rather than restarting the
     // delay) is what makes this work correctly across page navigations,
     // not just within one page.
-    let storedNextAt = 0;
-    try { storedNextAt = parseInt(localStorage.getItem(LEAD_NEXT_KEY) || "0", 10); } catch {}
-    const delay = storedNextAt ? Math.max(1000, storedNextAt - Date.now()) : LEAD_DELAYS[0];
-    setTimeout(showLeadModal, delay);
+    //
+    // The countdown no longer starts at page load: it starts once the visitor
+    // has actually engaged with the page (see whenEngaged), so a popup is never
+    // sprung on someone who is still watching the page load or the 3D intro.
+    // The delay itself is unchanged (first prompt 20s after engagement; after a
+    // dismissal, the stored absolute retry time is still respected).
+    whenEngaged(() => {
+      let storedNextAt = 0;
+      try { storedNextAt = parseInt(localStorage.getItem(LEAD_NEXT_KEY) || "0", 10); } catch {}
+      const delay = storedNextAt ? Math.max(1000, storedNextAt - Date.now()) : LEAD_DELAYS[0];
+      setTimeout(showLeadModal, delay);
+    });
+  }
+
+  // Calls `callback` once, the first time the visitor does something deliberate:
+  //  - landing page: scrolls past the 3D hero (scroll, clicks and keys there
+  //    drive the cube / navigate, so they don't count as "reading the page")
+  //  - other pages: scrolls about a third of a screen, clicks/taps, or presses a key
+  function whenEngaged(callback) {
+    const hero = document.getElementById("scroll-hero");
+    const startY = window.scrollY;
+    let fired = false;
+    function fire() {
+      if (fired) return;
+      fired = true;
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("click", fire);
+      window.removeEventListener("keydown", fire);
+      callback();
+    }
+    function onScroll() {
+      if (hero) {
+        if (window.scrollY >= hero.offsetHeight - window.innerHeight) fire();
+      } else if (Math.abs(window.scrollY - startY) > window.innerHeight * 0.3) {
+        fire();
+      }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    if (!hero) {
+      window.addEventListener("click", fire, { passive: true });
+      window.addEventListener("keydown", fire);
+    }
+    onScroll(); // e.g. a reload that restored a scroll position already past the threshold
   }
 
   function markLeadPromptDone() {
@@ -612,6 +658,7 @@
     requestAnimationFrame(() => overlay.classList.add("open"));
 
     const close = (submitted) => {
+      document.removeEventListener("keydown", onEsc); // each popup used to leave its Escape listener behind; stale ones all fired on the next Escape and over-counted skips
       overlay.classList.remove("open");
       if (submitted) {
         markLeadPromptDone();
@@ -621,12 +668,15 @@
       }
       setTimeout(() => overlay.remove(), 300);
     };
-    overlay.querySelector(".lead-modal-close").addEventListener("click", close);
-    overlay.querySelector(".lead-no-thanks").addEventListener("click", close);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
-    document.addEventListener("keydown", function onEsc(e) {
-      if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
-    });
+    // Dismissals must call close(false) explicitly: passing `close` straight to
+    // addEventListener hands it the click EVENT as `submitted` (truthy), which
+    // used to mark the prompt permanently done on every click-dismissal and
+    // skip the retry schedule entirely.
+    overlay.querySelector(".lead-modal-close").addEventListener("click", () => close(false));
+    overlay.querySelector(".lead-no-thanks").addEventListener("click", () => close(false));
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(false); });
+    function onEsc(e) { if (e.key === "Escape") close(false); }
+    document.addEventListener("keydown", onEsc);
 
     const form = overlay.querySelector("#lead-form");
     const errorEl = overlay.querySelector(".lead-error");

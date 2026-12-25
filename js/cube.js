@@ -139,6 +139,43 @@ import * as THREE from "three";
   let rafId = 0;
   let docVisible = !document.hidden;
   let inViewport = true;
+  // ---- Frame timing ----
+  // frameScale = time since the last RENDERED frame, in 60Hz-frame units.
+  // Everything that used to advance "per frame" is scaled by it (or by the
+  // k* easing factors derived from it), so motion speed depends on time, not on
+  // how often frames happen — required once frames can be paced or slow.
+  // At a steady 60fps frameScale is 1 and the maths is exactly what it was.
+  let lastRenderAt = 0;
+  let frameScale = 1;
+  let kMouse = 0.06, kHover = 0.25, kScatter = 0.2;
+  // Adaptive pacing (reduced-effects mode only): when frames are measurably
+  // expensive on the main thread (software WebGL, very weak CPUs — a GPU-backed
+  // device returns from render() almost instantly and never trips this), wait
+  // roughly one frame-cost between renders so the main thread keeps idle gaps
+  // for input, scrolling and the browser's own work instead of back-to-back
+  // long tasks. Full mode is never paced.
+  //
+  // "Cost" is NOT just the time inside this callback: with software WebGL the
+  // draw calls only queue work, and the main thread then blocks AFTER the
+  // callback returns (profiled: ~0.8s per frame while JavaScript was <10% of
+  // it). So cost = time in the callback + how late the next tick arrives.
+  //
+  // While the visitor is interacting (scroll/pointer/keys/click), render about
+  // every `cost` (<=~50% duty). With no input for a moment and nothing but
+  // ambient drift on screen, space frames further apart (~20% duty) — on a
+  // device that already manages only a few frames per second that is barely
+  // perceptible, and it frees the main thread for everything else.
+  const PACE_ABOVE_MS = 100;  // smoothed cost above which pacing starts
+  const PACE_ACTIVE_FACTOR = 1;
+  const PACE_IDLE_FACTOR = 4;
+  const PACE_MAX_ACTIVE_MS = 600;
+  const PACE_MAX_IDLE_MS = 1200;
+  const IDLE_AFTER_MS = 1500;  // no input for this long = idle
+  let frameCostEma = 0;
+  let paceGapMs = 0;
+  let lastWorkEnd = 0;         // when the last rendered frame's callback finished
+  let lastWorkMs = 0;          // ...and how long that callback ran
+  let lastInputAt = 0;
   // Perf-stats overlay state (see toggleStats/updateStats further down). Declared
   // here, not next to those functions: animate() calls updateStats() on its very
   // first run, which happens before execution reaches that later point in the
@@ -188,6 +225,9 @@ import * as THREE from "three";
     }
   }
   const softwareGL = fxMode === "auto" && detectSoftwareRenderer();
+  // Software rasterisation cost scales with pixel count, so those devices also
+  // render at 1x instead of the 1.5x reduced-mode ratio.
+  const pixelRatioCapFor = (low) => (low ? (softwareGL ? 1 : 1.5) : 1.75);
   let lowFX = fxMode === "low" ? true : fxMode === "high" ? false : (isMobile || softwareGL);
   if (softwareGL) {
     // Silent (no toast) — nothing "happened" to the visitor; this is just the
@@ -261,7 +301,7 @@ import * as THREE from "three";
   // next load.
   function applyLowFXNow() {
     lowFX = true;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCapFor(true)));
 
     const mats = new Set();
     scene.traverse((o) => {
@@ -335,7 +375,7 @@ import * as THREE from "three";
     // 1.5 after reports of visible softness/low-res look on higher-DPI
     // phones — 1.5 is still a real saving over the full 1.75 without
     // looking noticeably blurry.
-    const pixelRatioCap = lowFX ? 1.5 : 1.75;
+    const pixelRatioCap = pixelRatioCapFor(lowFX);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -875,8 +915,8 @@ import * as THREE from "three";
 
     floatingGlass.forEach((mesh) => {
       const u = mesh.userData;
-      mesh.rotation.x += u.vrx;
-      mesh.rotation.y += u.vry;
+      mesh.rotation.x += u.vrx * frameScale;
+      mesh.rotation.y += u.vry * frameScale;
 
       // Autonomous wander: each shard's own path, independent of the
       // cursor entirely — this is the "moving around the screen" part.
@@ -958,11 +998,11 @@ import * as THREE from "three";
         opacityTarget = 1;
       }
 
-      p.glow += (target - p.glow) * 0.25;
+      p.glow += (target - p.glow) * kHover;
       const frontMat = p.frontMat;
       if (frontMat && frontMat.emissiveIntensity !== undefined) frontMat.emissiveIntensity = Math.max(0, p.glow);
-      if (frontMat && frontMat.opacity !== undefined) frontMat.opacity += (opacityTarget - frontMat.opacity) * 0.25;
-      const curScale = p.mesh.scale.x + (scaleTarget - p.mesh.scale.x) * 0.25;
+      if (frontMat && frontMat.opacity !== undefined) frontMat.opacity += (opacityTarget - frontMat.opacity) * kHover;
+      const curScale = p.mesh.scale.x + (scaleTarget - p.mesh.scale.x) * kHover;
       p.mesh.scale.setScalar(curScale);
     });
 
@@ -973,6 +1013,7 @@ import * as THREE from "three";
   // EVENTS
   // ---------------------------------------------------------------
   function onMouseMove(e) {
+    lastInputAt = performance.now();
     mouseTargetX = (e.clientX / window.innerWidth - 0.5) * 2;
     mouseTargetY = (e.clientY / window.innerHeight - 0.5) * 2;
   }
@@ -986,7 +1027,7 @@ import * as THREE from "three";
     // silently overwritten by the viewport-width guess.
     if (fxMode === "auto") lowFX = isMobile || softwareGL;
     renderer.setSize(window.innerWidth, window.innerHeight);
-    const pixelRatioCap = lowFX ? 1.5 : 1.75;
+    const pixelRatioCap = pixelRatioCapFor(lowFX);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
@@ -1016,6 +1057,7 @@ import * as THREE from "three";
   // hangs. Scroll now just flips a flag; the actual (cheap, ~60fps-rate)
   // read happens once per rendered frame in animate() via computeScrollP().
   function onScroll() {
+    lastInputAt = performance.now();
     scrollDirty = true;
   }
 
@@ -1046,6 +1088,7 @@ import * as THREE from "three";
   // the same scrollP/scatterActive checks onPortalClick already uses, so
   // arrow keys don't do anything before the cube is actually locked.
   function onPortalKeydown(e) {
+    lastInputAt = performance.now();
     if (scatterActive || bootStart === null || !bootDone || !inViewport) return; // !inViewport: the cube isn't on screen, so arrow keys/Enter must not drive it
     if (scrollP < LOCK_POINT) return;
     const count = NAV_ITEMS.length;
@@ -1067,6 +1110,7 @@ import * as THREE from "three";
   }
 
   function onPortalClick(e) {
+    lastInputAt = performance.now();
     if (scatterActive || bootStart === null || !bootDone) return;
     if (scrollP < LOCK_POINT) return; // interactive as soon as the cube is visually locked — not later
 
@@ -1254,6 +1298,23 @@ import * as THREE from "three";
     rafId = 0; // this frame has now fired — nothing is queued until we queue the next one below
     if (!shouldRender()) return;
     rafId = requestAnimationFrame(animate);
+    const frameStart = performance.now();
+    if (lastWorkEnd) { // first tick after a rendered frame: how long did the main thread stay blocked after it?
+      const lateness = Math.max(0, frameStart - lastWorkEnd - 17); // 17ms ~ one vsync, normal
+      const cost = lastWorkMs + lateness;
+      frameCostEma = frameCostEma ? frameCostEma * 0.6 + cost * 0.4 : cost;
+      lastWorkEnd = 0;
+      const active = scatterActive || frameStart - lastInputAt < IDLE_AFTER_MS;
+      paceGapMs = (lowFX && bootDone && frameCostEma > PACE_ABOVE_MS)
+        ? Math.min(frameCostEma * (active ? PACE_ACTIVE_FACTOR : PACE_IDLE_FACTOR), active ? PACE_MAX_ACTIVE_MS : PACE_MAX_IDLE_MS)
+        : 0;
+    }
+    if (paceGapMs > 0 && frameStart - lastRenderAt < paceGapMs) return; // adaptive pacing: skip this tick (the next one is already queued)
+    frameScale = lastRenderAt ? Math.min(6, Math.max(0.5, (frameStart - lastRenderAt) / 16.667)) : 1;
+    lastRenderAt = frameStart;
+    kMouse = 1 - Math.pow(1 - 0.06, frameScale);
+    kHover = 1 - Math.pow(1 - 0.25, frameScale);
+    kScatter = 1 - Math.pow(1 - 0.2, frameScale);
     const elapsed = clock.getElapsedTime();
 
     if (scrollDirty) {
@@ -1261,8 +1322,8 @@ import * as THREE from "three";
       scrollDirty = false;
     }
 
-    mouseCurX += (mouseTargetX - mouseCurX) * 0.06;
-    mouseCurY += (mouseTargetY - mouseCurY) * 0.06;
+    mouseCurX += (mouseTargetX - mouseCurX) * kMouse;
+    mouseCurY += (mouseTargetY - mouseCurY) * kMouse;
 
     updateBoot();
     monitorPerformance(elapsed);
@@ -1287,6 +1348,9 @@ import * as THREE from "three";
     // performance work now and every frame renders at full rate again.
     syncFaceInstances();
     renderer.render(scene, camera);
+
+    lastWorkEnd = performance.now();
+    lastWorkMs = lastWorkEnd - frameStart;
   }
 
   // ---- boot-solve fly-in (runs once at load, real state by design) ----
@@ -1344,9 +1408,9 @@ import * as THREE from "three";
       if (dir.lengthSq() === 0) dir.set(0, 0, 1);
       const flungTarget = p.home.clone().add(dir.multiplyScalar(14));
       p.mesh.position.lerpVectors(p.home, flungTarget, e);
-      p.mesh.rotation.x += 0.15;
-      p.mesh.rotation.y += 0.2;
-      p.mesh.scale.setScalar(p.mesh.scale.x + (1 - p.mesh.scale.x) * 0.2);
+      p.mesh.rotation.x += 0.15 * frameScale;
+      p.mesh.rotation.y += 0.2 * frameScale;
+      p.mesh.scale.setScalar(p.mesh.scale.x + (1 - p.mesh.scale.x) * kScatter);
     });
     const wrap = document.getElementById("nav-tile-labels");
     if (wrap) wrap.style.opacity = String(1 - e);

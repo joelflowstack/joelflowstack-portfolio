@@ -73,6 +73,11 @@
     if ("requestIdleCallback" in window) requestIdleCallback(task, { timeout });
     else setTimeout(task, Math.min(timeout, 1500));
   }
+  function afterLoad(task, delay) {
+    const go = () => setTimeout(task, delay);
+    if (document.readyState === "complete") go();
+    else window.addEventListener("load", go, { once: true });
+  }
 
   // A real pageview, sent on load rather than on unload, so it isn't
   // lost if the tab gets killed before beforeunload fires. Same event and
@@ -86,7 +91,8 @@
     pageviewSent = true;
     sendEvent({ type: "pageview", page: window.location.pathname || "/" });
   }
-  whenIdle(sendPageview, 3000);
+  // Starts 5s after "load" (then idle), well clear of first paint and the intro.
+  afterLoad(() => whenIdle(sendPageview, 3000), 5000);
   window.addEventListener("pagehide", sendPageview);
   document.addEventListener("visibilitychange", () => { if (document.hidden) sendPageview(); });
 
@@ -243,13 +249,15 @@
   }
   function pollStatus() {
     renderStatusPanel(); // paint whatever history already exists from past visits immediately
-    const start = () => whenIdle(() => {
+    // First check ~8s after load (then idle): the badge only needs to be right
+    // by the time someone looks at it, not during first paint.
+    const start = () => setTimeout(() => whenIdle(() => {
       runStatusCheck();
       setInterval(() => { if (!document.hidden) runStatusCheck(); }, STATUS_INTERVAL_MS);
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && Date.now() - lastStatusCheckAt >= STATUS_INTERVAL_MS) runStatusCheck();
       });
-    }, 4000);
+    }, 4000), 8000);
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
   }
