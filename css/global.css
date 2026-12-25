@@ -520,7 +520,11 @@ section.tight { padding: 80px 0; }
 }
 
 /* "Did you know" tips, cross-fading one at a time (Discord-style). Pure CSS:
-   five tips x 2.2s = an 11s cycle, each tip offset by its --i index. */
+   five tips, 2.2s each. The FIRST tip is visible from the very first paint
+   (no fade-in) and is held for two slots (4.4s) before the rotation starts, so
+   during a normal intro there is exactly one tip on screen: nothing new keeps
+   painting while the cube boots, and a slow boot still gets the full rotation.
+   (A 6-slot, 13.2s cycle: tip 0 = slots 0-1, tips 1-4 = slots 2-5.) */
 #boot-loader .boot-tips { margin-top: 34px; width: 100%; text-align: center; }
 #boot-loader .boot-tips-label {
   font-family: var(--font-mono); font-size: .62rem; letter-spacing: .22em;
@@ -531,15 +535,26 @@ section.tight { padding: 80px 0; }
   position: absolute; top: 0; left: 0; right: 0; margin: 0;
   font-family: var(--font-body); font-size: .86rem; line-height: 1.5; color: var(--grey);
   opacity: 0;
-  animation: boot-tip 11s linear infinite;
-  animation-delay: calc(var(--i) * 2.2s);
+  animation: boot-tip 13.2s linear infinite;
+  animation-delay: calc(var(--i) * 2.2s + 2.2s);
+}
+#boot-loader .boot-tips-stack p:first-child {
+  animation-name: boot-tip-first;
+  animation-delay: 0s;
 }
 @keyframes boot-tip {
-  0%   { opacity: 0; transform: translateY(6px); }
-  2%   { opacity: 1; transform: translateY(0); }
-  17%  { opacity: 1; transform: translateY(0); }
-  20%  { opacity: 0; transform: translateY(-6px); }
-  100% { opacity: 0; transform: translateY(-6px); }
+  0%    { opacity: 0; transform: translateY(6px); }
+  1.7%  { opacity: 1; transform: translateY(0); }
+  14.2% { opacity: 1; transform: translateY(0); }
+  16.7% { opacity: 0; transform: translateY(-6px); }
+  100%  { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes boot-tip-first {
+  0%    { opacity: 1; transform: translateY(0); }
+  31%   { opacity: 1; transform: translateY(0); }
+  33.3% { opacity: 0; transform: translateY(-6px); }
+  97%   { opacity: 0; transform: translateY(6px); }
+  100%  { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   /* The global reduced-motion rule only shortens durations, which would make

@@ -171,6 +171,14 @@ import * as THREE from "three";
   const PACE_MAX_ACTIVE_MS = 600;
   const PACE_MAX_IDLE_MS = 1200;
   const PACE_MAX_BOOT_MS = 300; // while the intro is still playing, keep the progress bar moving
+  // Moderately expensive frames (profiled: ~30ms each on a software renderer) are
+  // not "long tasks", but back to back they keep the main thread ~100% busy. When
+  // the visitor is IDLE and frames cost more than this, ambient animation renders
+  // at about half rate (factor 2) — a barely visible change for drifting shards —
+  // so the main thread has room for everything else. Active interaction is only
+  // paced by the heavier rule above (cost > PACE_ABOVE_MS).
+  const PACE_IDLE_ABOVE_MS = 24;
+  const PACE_IDLE_LIGHT_FACTOR = 2;
   // Early downgrade (Auto only): do not wait several seconds of fps windows when
   // frames are plainly unaffordable. Three consecutive rendered frames that each
   // cost > EARLY_SLOW_MS (after the first two, which include one-off shader
@@ -1310,7 +1318,12 @@ import * as THREE from "three";
     rafId = requestAnimationFrame(animate);
     const frameStart = performance.now();
     if (lastWorkEnd) { // first tick after a rendered frame: how long did the main thread stay blocked after it?
-      const lateness = Math.max(0, frameStart - lastWorkEnd - 17); // 17ms ~ one vsync, normal
+      // A next tick about one vsync (~17ms) after the callback means the main
+      // thread was free. A clearly later tick means it was occupied for about
+      // that whole delay (not "delay minus a vsync": a frame that blocks for
+      // 30ms shows up as a ~33ms tick, i.e. 30ms of cost, not 13ms).
+      const delay = frameStart - lastWorkEnd;
+      const lateness = delay > 20 ? delay : 0;
       const cost = lastWorkMs + lateness;
       frameCostEma = frameCostEma ? frameCostEma * 0.6 + cost * 0.4 : cost;
       lastWorkEnd = 0;
@@ -1320,7 +1333,9 @@ import * as THREE from "three";
       const active = scatterActive || frameStart - lastInputAt < IDLE_AFTER_MS;
       paceGapMs = (lowFX && frameCostEma > PACE_ABOVE_MS)
         ? Math.min(frameCostEma * (active ? PACE_ACTIVE_FACTOR : PACE_IDLE_FACTOR), !bootDone ? PACE_MAX_BOOT_MS : active ? PACE_MAX_ACTIVE_MS : PACE_MAX_IDLE_MS)
-        : 0;
+        : (lowFX && bootDone && !active && frameCostEma > PACE_IDLE_ABOVE_MS)
+          ? Math.min(frameCostEma * PACE_IDLE_LIGHT_FACTOR, PACE_MAX_IDLE_MS)
+          : 0;
     }
     if (paceGapMs > 0 && frameStart - lastRenderAt < paceGapMs) return; // adaptive pacing: skip this tick (the next one is already queued)
     frameScale = lastRenderAt ? Math.min(6, Math.max(0.5, (frameStart - lastRenderAt) / 16.667)) : 1;
