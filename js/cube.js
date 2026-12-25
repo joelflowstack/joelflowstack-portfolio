@@ -170,6 +170,16 @@ import * as THREE from "three";
   const PACE_IDLE_FACTOR = 4;
   const PACE_MAX_ACTIVE_MS = 600;
   const PACE_MAX_IDLE_MS = 1200;
+  const PACE_MAX_BOOT_MS = 300; // while the intro is still playing, keep the progress bar moving
+  // Early downgrade (Auto only): do not wait several seconds of fps windows when
+  // frames are plainly unaffordable. Three consecutive rendered frames that each
+  // cost > EARLY_SLOW_MS (after the first two, which include one-off shader
+  // compilation) means this device cannot run full effects — a real GPU-backed
+  // machine renders these frames in a few ms and never gets near this. Explicit
+  // Full ("high") is never touched: fxMode must be "auto".
+  const EARLY_SLOW_MS = 120;
+  let costSamples = 0;
+  let slowStreak = 0;
   const IDLE_AFTER_MS = 1500;  // no input for this long = idle
   let frameCostEma = 0;
   let paceGapMs = 0;
@@ -1304,9 +1314,12 @@ import * as THREE from "three";
       const cost = lastWorkMs + lateness;
       frameCostEma = frameCostEma ? frameCostEma * 0.6 + cost * 0.4 : cost;
       lastWorkEnd = 0;
+      costSamples++;
+      slowStreak = cost > EARLY_SLOW_MS ? slowStreak + 1 : 0;
+      if (fxMode === "auto" && !lowFX && costSamples > 2 && slowStreak >= 3) downgradeToLowFX();
       const active = scatterActive || frameStart - lastInputAt < IDLE_AFTER_MS;
-      paceGapMs = (lowFX && bootDone && frameCostEma > PACE_ABOVE_MS)
-        ? Math.min(frameCostEma * (active ? PACE_ACTIVE_FACTOR : PACE_IDLE_FACTOR), active ? PACE_MAX_ACTIVE_MS : PACE_MAX_IDLE_MS)
+      paceGapMs = (lowFX && frameCostEma > PACE_ABOVE_MS)
+        ? Math.min(frameCostEma * (active ? PACE_ACTIVE_FACTOR : PACE_IDLE_FACTOR), !bootDone ? PACE_MAX_BOOT_MS : active ? PACE_MAX_ACTIVE_MS : PACE_MAX_IDLE_MS)
         : 0;
     }
     if (paceGapMs > 0 && frameStart - lastRenderAt < paceGapMs) return; // adaptive pacing: skip this tick (the next one is already queued)
